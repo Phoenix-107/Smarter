@@ -20,7 +20,7 @@ import type {
   UserPublicDto,
   WellnessProfileDto,
 } from './profile.dto';
-import { assertRecordOwnership, canDeliverNotification } from './profile.rules';
+import { canDeliverNotification } from './profile.rules';
 
 function mapUser(row: User): UserPublicDto {
   return {
@@ -53,6 +53,24 @@ function mapProfile(row: WellnessProfile): WellnessProfileDto {
   };
 }
 
+/**
+ * Valid scrypt hash of a random throwaway password, computed once at startup.
+ * Login verifies against it when the email is unknown so that "no such user" and
+ * "wrong password" take the same time (no account-existence timing oracle).
+ */
+const DUMMY_PASSWORD_HASH = hashPassword(crypto.randomBytes(16).toString('hex'));
+
+const REGISTER_CONFLICT_MESSAGE =
+  'We could not create an account with these details. If you already registered, try signing in instead.';
+
+/** Prisma unique-constraint violation on the email column (duck-typed so no Prisma runtime import is needed). */
+function isEmailUniqueViolation(err: unknown): boolean {
+  const e = err as { code?: string; meta?: { target?: unknown } } | null;
+  if (e?.code !== 'P2002') return false;
+  const target = e.meta?.target;
+  return Array.isArray(target) ? target.includes('email') : typeof target === 'string' && target.includes('email');
+}
+
 @Injectable()
 export class ProfileService {
   constructor(
@@ -65,25 +83,30 @@ export class ProfileService {
   }
 
   async register(dto: RegisterUserDto): Promise<{ token: string; user: UserPublicDto; profile: WellnessProfileDto | null }> {
-    const existing = await this.prisma.user.findUnique({
-      where: { email: dto.email },
-      select: { id: true },
-    });
-    if (existing) {
-      throw new ConflictException('An account with this email already exists.');
-    }
-
+    // Do the expensive hash first, on every attempt, so response time does not reveal whether the email is taken.
+    const passwordHash = hashPassword(dto.password);
     const userId = `usr_${crypto.randomUUID().slice(0, 12)}`;
-    const created = await this.prisma.user.create({
-      data: {
-        id: userId,
-        email: dto.email,
-        passwordHash: hashPassword(dto.password),
-        fullName: dto.fullName,
-        age: dto.age,
-        isDemo: false,
-      },
-    });
+
+    let created: User;
+    try {
+      // No find-then-create: the unique index on email is the single source of truth, which also closes the
+      // race where two simultaneous sign-ups both pass an "email is free" check.
+      created = await this.prisma.user.create({
+        data: {
+          id: userId,
+          email: dto.email,
+          passwordHash,
+          fullName: dto.fullName,
+          age: dto.age,
+          isDemo: false,
+        },
+      });
+    } catch (err) {
+      if (isEmailUniqueViolation(err)) {
+        throw new ConflictException(REGISTER_CONFLICT_MESSAGE);
+      }
+      throw err;
+    }
 
     const user = mapUser(created);
     const token = await this.signAuthToken(user);
@@ -92,7 +115,9 @@ export class ProfileService {
 
   async login(dto: LoginUserDto): Promise<{ token: string; user: UserPublicDto; profile: WellnessProfileDto | null }> {
     const row = await this.prisma.user.findUnique({ where: { email: dto.email } });
-    if (!row || !verifyPassword(dto.password, row.passwordHash)) {
+    // Always run exactly one scrypt verification, even for unknown emails, then fail with one generic message.
+    const passwordOk = verifyPassword(dto.password, row?.passwordHash ?? DUMMY_PASSWORD_HASH);
+    if (!row || !passwordOk) {
       throw new UnauthorizedException('Invalid email or password.');
     }
     const user = mapUser(row);
@@ -121,21 +146,13 @@ export class ProfileService {
   }
 
   async getProfile(userId: string): Promise<WellnessProfileDto | null> {
+    // Scoped by the authenticated user's id (from the JWT), never by an id the client supplies,
+    // so there is no other user's row to guard against. The old ownership assert compared userId to itself.
     const row = await this.prisma.wellnessProfile.findUnique({ where: { userId } });
-    if (!row) return null;
-    assertRecordOwnership(row.userId, userId);
-    return mapProfile(row);
+    return row ? mapProfile(row) : null;
   }
 
   async upsertProfile(userId: string, dto: UpdateWellnessProfileDto): Promise<WellnessProfileDto> {
-    const existing = await this.prisma.wellnessProfile.findUnique({
-      where: { userId },
-      select: { id: true, userId: true },
-    });
-    if (existing) {
-      assertRecordOwnership(existing.userId, userId);
-    }
-
     const saved = await this.prisma.wellnessProfile.upsert({
       where: { userId },
       update: {

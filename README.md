@@ -1,6 +1,6 @@
-# Bango Bie
+# Smarter
 
-Bango Bie is a personal, time-aware wellness assistant built around a mobile client, a modular NestJS API backed by PostgreSQL and Prisma, and an optional lightweight FastAPI intelligence service connected to a provider-agnostic external LLM API.
+Smarter is a personal, time-aware wellness assistant built around a mobile client, a modular NestJS API backed by PostgreSQL and Prisma, and an optional lightweight FastAPI intelligence service connected to a provider-agnostic external LLM API.
 
 ## System Architecture
 
