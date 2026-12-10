@@ -1,0 +1,26 @@
+{
+  "expo": {
+    "name": "Bango Bie",
+    "slug": "bango-bie",
+    "scheme": "bangobie",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "bundleIdentifier": "com.bangobie.app",
+      "supportsTablet": false
+    },
+    "android": {
+      "package": "com.bangobie.app"
+    },
+    "web": {
+      "bundler": "metro"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-notifications",
+      "expo-status-bar"
+    ]
+  }
+}
