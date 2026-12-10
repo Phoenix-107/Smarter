@@ -1,0 +1,253 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String   @id
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  fullName     String   @map("full_name")
+  age          Int
+  isDemo       Boolean  @default(false) @map("is_demo")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  wellnessProfile WellnessProfile?
+  dailyRoutine    DailyRoutine?
+  recommendations Recommendation[]
+  activityLogs    ActivityLog[]
+  mealLogs        MealLog[]
+  vitalRecords    VitalRecord[]
+  sleepLogs       SleepLog[]
+  moodLogs        MoodLog[]
+  chatSessions    ChatSession[]
+  chatMessages    ChatMessage[]
+
+  @@map("users")
+}
+
+model WellnessProfile {
+  id                    String   @id
+  userId                String   @unique @map("user_id")
+  primaryGoal           String   @map("primary_goal")
+  activityLevel         String   @map("activity_level")
+  availableEnvironments String[] @map("available_environments")
+  availableEquipment    String[] @map("available_equipment")
+  physicalLimitations   String[] @map("physical_limitations")
+  dietaryPreferences    String[] @map("dietary_preferences")
+  dailyCalorieTarget    Int      @default(2000) @map("daily_calorie_target")
+  notificationEnabled   Boolean  @default(true) @map("notification_enabled")
+  quietHoursStart       String   @default("22:00") @map("quiet_hours_start")
+  quietHoursEnd         String   @default("07:00") @map("quiet_hours_end")
+  reminderCategories    String[] @default(["exercise", "hydration", "sleep"]) @map("reminder_categories")
+  onboardingCompleted   Boolean  @default(false) @map("onboarding_completed")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("wellness_profiles")
+}
+
+model DailyRoutine {
+  id               String   @id
+  userId           String   @unique @map("user_id")
+  wakeTime         String   @map("wake_time")
+  sleepTime        String   @map("sleep_time")
+  workScheduleType String   @map("work_schedule_type")
+  availableWindows Json     @map("available_windows")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("daily_routines")
+}
+
+model Activity {
+  id                String   @id
+  title             String
+  category          String
+  environment       String
+  requiredEquipment String[] @map("required_equipment")
+  contraindications String[]
+  durationMinutes   Int      @map("duration_minutes")
+  intensity         String
+  caloriesEstimate  Int      @map("calories_estimate")
+  instructions      String[]
+  benefitSummary    String   @map("benefit_summary")
+  imageUrl          String?  @map("image_url")
+
+  recommendations Recommendation[]
+  activityLogs    ActivityLog[]
+
+  @@map("activities")
+}
+
+model Recommendation {
+  id              String   @id
+  userId          String   @map("user_id")
+  activityId      String   @map("activity_id")
+  scheduledWindow String   @map("scheduled_window")
+  targetDate      String   @map("target_date")
+  reason          String
+  instructions    String[]
+  durationMinutes Int      @map("duration_minutes")
+  status          String   @default("pending")
+  adaptationNote  String?  @map("adaptation_note")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  activity     Activity      @relation(fields: [activityId], references: [id], onDelete: Cascade)
+  activityLogs ActivityLog[]
+
+  @@index([userId, targetDate])
+  @@map("recommendations")
+}
+
+model ActivityLog {
+  id               String   @id
+  userId           String   @map("user_id")
+  recommendationId String?  @map("recommendation_id")
+  activityId       String   @map("activity_id")
+  status           String
+  durationMinutes  Int      @map("duration_minutes")
+  perceivedEffort  Int?     @map("perceived_effort")
+  notes            String?
+  loggedAt         DateTime @default(now()) @map("logged_at")
+
+  user           User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  recommendation Recommendation? @relation(fields: [recommendationId], references: [id], onDelete: SetNull)
+  activity       Activity        @relation(fields: [activityId], references: [id], onDelete: Cascade)
+
+  @@index([userId, loggedAt])
+  @@map("activity_logs")
+}
+
+model Food {
+  id           String   @id
+  name         String
+  category     String
+  servingLabel String   @map("serving_label")
+  calories     Int
+  proteinG     Float    @map("protein_g")
+  carbsG       Float    @map("carbs_g")
+  fatG         Float    @map("fat_g")
+  fiberG       Float    @map("fiber_g")
+  tags         String[]
+
+  @@map("foods")
+}
+
+model MealLog {
+  id              String   @id
+  userId          String   @map("user_id")
+  mealType        String   @map("meal_type")
+  items           Json     @map("items_json")
+  totalCalories   Int      @map("total_calories")
+  totalProteinG   Float    @map("total_protein_g")
+  totalCarbsG     Float    @map("total_carbs_g")
+  totalFatG       Float    @map("total_fat_g")
+  totalFiberG     Float    @map("total_fiber_g")
+  feedbackSummary String   @map("feedback_summary")
+  loggedAt        DateTime @default(now()) @map("logged_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, loggedAt])
+  @@map("meal_logs")
+}
+
+model VitalRecord {
+  id          String   @id
+  userId      String   @map("user_id")
+  systolicBp  Int?     @map("systolic_bp")
+  diastolicBp Int?     @map("diastolic_bp")
+  heartRate   Int?     @map("heart_rate")
+  weightKg    Float?   @map("weight_kg")
+  hydrationMl Int?     @map("hydration_ml")
+  notes       String?
+  recordedAt  DateTime @default(now()) @map("recorded_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, recordedAt])
+  @@map("vital_records")
+}
+
+model SleepLog {
+  id            String   @id
+  userId        String   @map("user_id")
+  durationHours Float    @map("duration_hours")
+  qualityRating Int      @map("quality_rating")
+  bedtime       String
+  wakeTime      String   @map("wake_time")
+  notes         String?
+  loggedAt      DateTime @default(now()) @map("logged_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, loggedAt])
+  @@map("sleep_logs")
+}
+
+model MoodLog {
+  id          String   @id
+  userId      String   @map("user_id")
+  moodScore   Int      @map("mood_score")
+  stressLevel Int      @map("stress_level")
+  energyLevel Int      @map("energy_level")
+  reflection  String?
+  loggedAt    DateTime @default(now()) @map("logged_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, loggedAt])
+  @@map("mood_logs")
+}
+
+model ChatSession {
+  id        String   @id
+  userId    String   @map("user_id")
+  title     String
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  user     User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages ChatMessage[]
+
+  @@index([userId, updatedAt])
+  @@map("chat_sessions")
+}
+
+model ChatMessage {
+  id           String   @id
+  sessionId    String   @map("session_id")
+  userId       String   @map("user_id")
+  role         String
+  content      String
+  citations    Json     @default("[]")
+  safetyNotice String?  @map("safety_notice")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  session ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  user    User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
+  @@map("chat_messages")
+}
+
+model KnowledgeSource {
+  id             String   @id
+  topic          String
+  title          String
+  organization   String
+  summary        String
+  guidancePoints String[] @map("guidance_points")
+  keywords       String[]
+
+  @@map("knowledge_sources")
+}
