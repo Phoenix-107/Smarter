@@ -4,7 +4,7 @@
 #
 
 app = 'smata-ancient-silence-7864'
-primary_region = 'jnb'
+primary_region = 'fra'
 
 [build]
 [http_service]

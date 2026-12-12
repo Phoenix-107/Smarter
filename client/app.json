@@ -11,7 +11,12 @@
       "supportsTablet": false
     },
     "android": {
-      "package": "com.bangobie.app"
+      "package": "com.bangobie.app",
+      "versionCode": 1,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "backgroundColor": "#FFFFFF"
+      }
     },
     "web": {
       "bundler": "metro"
@@ -21,6 +26,17 @@
       "expo-secure-store",
       "expo-notifications",
       "expo-status-bar"
-    ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "85acb14b-99f1-4d1d-8419-3071c8d18212"
+      }
+    },
+    "icon": "./assets/images/icon.png"
   }
 }
